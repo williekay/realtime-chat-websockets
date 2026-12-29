@@ -62,6 +62,8 @@ make test && make demo
 docker compose up --build                                # HTTP API, /data volume
 ```
 
+Docker build and run verified Dec 29, 2026: image `williekay/realtime-chat-websockets:local` built from this Dockerfile and the container health endpoint returned 200.
+
 Config: `CHAT_HOST`, `CHAT_PORT`, `CHAT_DB_PATH`, `CHAT_LOG_LEVEL`, or a
 JSON file (`--config` / `CHAT_CONFIG`). See [.env.example](.env.example).
 
