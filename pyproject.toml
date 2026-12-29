@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "realtime-chat-websockets"
-version = "0.1.0"
+version = "0.2.0"
 description = "Realtime chat over a from-scratch RFC 6455 WebSocket subset: rooms, presence, reconnection tokens"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,3 +14,6 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.scripts]
+realtime-chat-websockets = "realtime_chat_websockets.cli:main"

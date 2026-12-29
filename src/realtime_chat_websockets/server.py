@@ -89,8 +89,12 @@ class _Connection:
                     return
                 self.client, token = resumed
             elif kind == "hello":
-                self.client, token = self.hub.connect(
-                    str(message.get("name", "anonymous")), self.send_text)
+                try:
+                    self.client, token = self.hub.connect(
+                        str(message.get("name", "anonymous")), self.send_text)
+                except ValueError as exc:
+                    self.send_text(json.dumps({"type": "error", "error": str(exc)}))
+                    return
             else:
                 self.send_text(json.dumps({"type": "error",
                                            "error": "first message must be hello or resume"}))
@@ -99,21 +103,43 @@ class _Connection:
                                        "token": token,
                                        "rooms": sorted(self.client.rooms)}))
             return
-        if kind == "join":
-            room = str(message.get("room", "general"))
-            members = self.hub.join(self.client.id, room)
-            self.send_text(json.dumps({"type": "joined", "room": room, "members": members}))
-        elif kind == "say":
-            try:
-                self.hub.say(self.client.id, str(message.get("room", "general")),
-                             str(message.get("text", "")))
-            except ValueError as exc:
-                self.send_text(json.dumps({"type": "error", "error": str(exc)}))
-        else:
-            self.send_text(json.dumps({"type": "error", "error": f"unknown type {kind!r}"}))
+        try:
+            if kind == "join":
+                room = str(message.get("room", "general"))
+                members = self.hub.join(self.client.id, room)
+                self.send_text(json.dumps({"type": "joined", "room": room, "members": members,
+                                           "history": self.hub.history(room, limit=20)}))
+            elif kind == "leave":
+                room = str(message.get("room", "general"))
+                self.hub.leave(self.client.id, room)
+                self.send_text(json.dumps({"type": "left", "room": room}))
+            elif kind == "say":
+                delivered = self.hub.say(self.client.id, str(message.get("room", "general")),
+                                         str(message.get("text", "")))
+                self.send_text(json.dumps({"type": "ack", "delivered": delivered}))
+            elif kind == "typing":
+                self.hub.typing(self.client.id, str(message.get("room", "general")))
+            elif kind == "dm":
+                delivered = self.hub.direct_message(
+                    self.client.id, str(message.get("to", "")), str(message.get("text", "")))
+                self.send_text(json.dumps({"type": "ack", "delivered": delivered}))
+            elif kind == "history":
+                room = str(message.get("room", "general"))
+                self.send_text(json.dumps({"type": "history", "room": room, "messages":
+                    self.hub.history(room, limit=int(message.get("limit", 50)),
+                                     before_seq=message.get("before_seq"))}))
+            elif kind == "rooms":
+                self.send_text(json.dumps({"type": "rooms", **self.hub.rooms(
+                    query=str(message.get("query", "")))}))
+            elif kind == "ping":
+                self.send_text(json.dumps({"type": "pong"}))
+            else:
+                self.send_text(json.dumps({"type": "error", "error": f"unknown type {kind!r}"}))
+        except (ValueError, KeyError, TypeError) as exc:
+            self.send_text(json.dumps({"type": "error", "error": str(exc)}))
 
-def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
-    hub = ChatHub()
+def serve(host: str = "127.0.0.1", port: int = 8765, hub: ChatHub | None = None) -> None:
+    hub = hub or ChatHub()
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind((host, port))

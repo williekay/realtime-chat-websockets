@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8766:8766"
+    environment:
+      CHAT_LOG_LEVEL: INFO
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+volumes:
+  app-data:
